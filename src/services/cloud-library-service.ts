@@ -31,11 +31,23 @@ const BOOK_SELECT =
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Row = any;
 
-const db = supabase as unknown as { from: (table: string) => Row };
-const rpc = supabase.rpc as unknown as (
+function db() {
+  return supabase as unknown as { from: (table: string) => Row };
+}
+
+function rpc(
   name: string,
   args?: Record<string, unknown>,
-) => Promise<{ data: unknown; error: { message: string } | null }>;
+): Promise<{ data: unknown; error: { message: string } | null }> {
+  const invoke = supabase.rpc as unknown as (
+    name: string,
+    args?: Record<string, unknown>,
+  ) => Promise<{
+    data: unknown;
+    error: { message: string } | null;
+  }>;
+  return invoke(name, args);
+}
 
 function fail(error: { message: string } | null): asserts error is null {
   if (error) throw new Error(error.message);
@@ -556,7 +568,7 @@ export const cloudLibraryService: LibraryService = {
     fail(error);
   },
   async listReviews(bookId) {
-    const { data, error } = await db
+    const { data, error } = await db()
       .from("book_reviews")
       .select("id,book_id,user_id,rating,body,hidden,created_at,updated_at")
       .eq("book_id", bookId)
@@ -608,14 +620,14 @@ export const cloudLibraryService: LibraryService = {
     };
   },
   async listReadingLists() {
-    const { data, error } = await db
+    const { data, error } = await db()
       .from("reading_lists")
       .select("id,name,public_slug,created_at")
       .order("created_at", { ascending: false });
     fail(error);
     if (!data?.length) return [];
     const listIds = (data as Row[]).map((l: Row) => l.id);
-    const { data: items, error: itemError } = await db
+    const { data: items, error: itemError } = await db()
       .from("reading_list_items")
       .select(`list_id,book:books(${BOOK_SELECT})`)
       .in("list_id", listIds);
@@ -635,7 +647,7 @@ export const cloudLibraryService: LibraryService = {
     }));
   },
   async createReadingList(name, publicSlug) {
-    const { data, error } = await db
+    const { data, error } = await db()
       .from("reading_lists")
       .insert({ name: name.trim(), public_slug: publicSlug?.trim() || null })
       .select("id")
@@ -644,17 +656,17 @@ export const cloudLibraryService: LibraryService = {
     return data.id;
   },
   async deleteReadingList(id) {
-    const { error } = await db.from("reading_lists").delete().eq("id", id);
+    const { error } = await db().from("reading_lists").delete().eq("id", id);
     fail(error);
   },
   async addBookToReadingList(listId, bookId) {
-    const { error } = await db
+    const { error } = await db()
       .from("reading_list_items")
       .insert({ list_id: listId, book_id: bookId });
     fail(error);
   },
   async removeBookFromReadingList(listId, bookId) {
-    const { error } = await db
+    const { error } = await db()
       .from("reading_list_items")
       .delete()
       .eq("list_id", listId)
@@ -662,7 +674,7 @@ export const cloudLibraryService: LibraryService = {
     fail(error);
   },
   async listNotices() {
-    const { data, error } = await db
+    const { data, error } = await db()
       .from("library_notices")
       .select("id,title,body,event_at,pinned,created_at")
       .order("pinned", { ascending: false })
@@ -685,13 +697,13 @@ export const cloudLibraryService: LibraryService = {
       pinned: notice.pinned,
     };
     const { data, error } = notice.id
-      ? await db.from("library_notices").update(payload).eq("id", notice.id).select("id").single()
-      : await db.from("library_notices").insert(payload).select("id").single();
+      ? await db().from("library_notices").update(payload).eq("id", notice.id).select("id").single()
+      : await db().from("library_notices").insert(payload).select("id").single();
     fail(error);
     return data.id;
   },
   async deleteNotice(id) {
-    const { error } = await db.from("library_notices").delete().eq("id", id);
+    const { error } = await db().from("library_notices").delete().eq("id", id);
     fail(error);
   },
   async adminReports(from, to) {

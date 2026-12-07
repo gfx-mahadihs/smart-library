@@ -2,74 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import type { Book, Category } from "@/types/library";
+import { FALLBACK_CATEGORIES, INITIAL_FALLBACK_BOOKS } from "./fallback-library-store";
 
-const FALLBACK_CATEGORIES: Category[] = [
-  {
-    id: "fallback-programming",
-    name: "Programming",
-    slug: "programming",
-    description: "Craft and clean code",
-    tone: "blue",
-  },
-  {
-    id: "fallback-literature",
-    name: "Literature",
-    slug: "literature",
-    description: "Classics and modern fiction",
-    tone: "lime",
-  },
-];
-
-const FALLBACK_BOOKS: Book[] = [
-  {
-    id: "fallback-clean-code",
-    title: "Clean Code",
-    isbn: "9780132350884",
-    publisher: "Prentice Hall",
-    department: "CSE",
-    language: "en",
-    publicationYear: 2008,
-    description: "A handbook of agile software craftsmanship.",
-    coverUrl: "https://covers.openlibrary.org/b/isbn/9780132350884-L.jpg",
-    rating: 4.8,
-    popularity: 95,
-    pages: 464,
-    featured: true,
-    createdAt: "2026-01-10T10:00:00Z",
-    category: {
-      id: "fallback-programming",
-      name: "Programming",
-      slug: "programming",
-      tone: "blue",
-    },
-    authors: ["Robert C. Martin"],
-    totalCopies: 5,
-    availableCopies: 4,
-  },
-  {
-    id: "fallback-mockingbird",
-    title: "To Kill a Mockingbird",
-    isbn: "9780061120084",
-    publisher: "Harper Perennial",
-    department: "Literature",
-    language: "en",
-    publicationYear: 2006,
-    description: "A classic story of justice and growing up.",
-    coverUrl: "https://covers.openlibrary.org/b/isbn/9780061120084-L.jpg",
-    rating: 4.8,
-    popularity: 93,
-    pages: 336,
-    featured: true,
-    createdAt: "2026-02-05T10:00:00Z",
-    category: { id: "fallback-literature", name: "Literature", slug: "literature", tone: "lime" },
-    authors: ["Harper Lee"],
-    totalCopies: 3,
-    availableCopies: 2,
-  },
-];
-
-export const fallbackPublicCatalogue = (): { books: Book[]; categories: Category[] } => ({
-  books: FALLBACK_BOOKS,
+export const fallbackPublicCatalogue = () => ({
+  books: INITIAL_FALLBACK_BOOKS,
   categories: FALLBACK_CATEGORIES,
 });
 

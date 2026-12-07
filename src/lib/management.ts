@@ -2,6 +2,9 @@ import type { ManagementAccess } from "@/types/library";
 export function canEnterManagement(access: ManagementAccess | null, ownerOnly = false) {
   return ownerOnly ? access?.superAdmin === true : access?.staff === true;
 }
+export function getPostLoginTarget(access: ManagementAccess | null): "/admin" | "/dashboard" {
+  return canEnterManagement(access) ? "/admin" : "/dashboard";
+}
 export const managementHead = (title: string, description: string) => ({
   meta: [
     { title: `${title} — গ্রন্থাগার` },

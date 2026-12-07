@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
-import { Bell, BookMarked, Compass, Home, Search, User } from "lucide-react";
-import { useNotifications, useProfile } from "@/hooks/use-library";
+import { Bell, BookMarked, Compass, Home, Search, ShieldCheck, User } from "lucide-react";
+import { useNotifications, useProfile, useRoles } from "@/hooks/use-library";
 import { Logo } from "@/components/shared/Logo";
 import { ThemeToggle } from "@/components/theme/ThemeProvider";
 import { cn } from "@/lib/utils";
@@ -66,6 +66,8 @@ export function DesktopNavigation() {
 export function HeaderActions({ className }: { className?: string }) {
   const { data: notes = [] } = useNotifications();
   const { data: profile } = useProfile();
+  const { data: roles = [] } = useRoles();
+  const canManage = roles.some((r) => r === "admin" || r === "librarian" || r === "super_admin");
   const unread = notes.filter((n) => !n.readAt).length;
   const initials = (profile?.fullName || profile?.email || "?")
     .split(" ")
@@ -94,6 +96,16 @@ export function HeaderActions({ className }: { className?: string }) {
           </span>
         )}
       </Link>
+      {canManage && (
+        <Link
+          to="/admin"
+          aria-label="Admin panel"
+          title="Admin panel"
+          className="grid size-10 place-items-center rounded-full bg-primary text-primary-foreground transition-colors hover:opacity-90"
+        >
+          <ShieldCheck className="size-4" />
+        </Link>
+      )}
       <Link
         to="/profile"
         aria-label="Your profile"

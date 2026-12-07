@@ -1,6 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { library } from "@/services";
+import { getPostLoginTarget } from "@/lib/management";
 
 export const Route = createFileRoute("/auth-callback")({
   component: AuthCallback,
@@ -87,7 +89,14 @@ function AuthCallback() {
           navigate({ to: "/reset-password", replace: true });
         } else {
           setStatus("success");
-          window.setTimeout(() => navigate({ to: "/dashboard", replace: true }), 1200);
+          void library
+            .managementAccess()
+            .catch(() => null)
+            .then((access) => {
+              if (!cancelled) {
+                window.setTimeout(() => navigate({ to: getPostLoginTarget(access), replace: true }), 1200);
+              }
+            });
         }
       }
     });
@@ -106,9 +115,15 @@ function AuthCallback() {
         navigate({ to: "/reset-password", replace: true });
       } else if (code || tokenHash || url.hash) {
         setStatus("success");
-        window.setTimeout(() => navigate({ to: "/dashboard", replace: true }), 1200);
+        const access = await library.managementAccess().catch(() => null);
+        if (!cancelled) {
+          window.setTimeout(() => navigate({ to: getPostLoginTarget(access), replace: true }), 1200);
+        }
       } else {
-        navigate({ to: "/dashboard", replace: true });
+        const access = await library.managementAccess().catch(() => null);
+        if (!cancelled) {
+          navigate({ to: getPostLoginTarget(access), replace: true });
+        }
       }
     };
 

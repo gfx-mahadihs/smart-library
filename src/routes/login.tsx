@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { Eye, EyeOff, Mail } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/auth-context";
+import { library } from "@/services";
+import { getPostLoginTarget } from "@/lib/management";
 import { Button } from "@/components/ui/button";
 import { AuthShell, Field, GoogleButton, inputCls } from "@/components/forms/AuthShell";
 
@@ -40,7 +42,17 @@ function Login() {
   const [resendSeconds, setResendSeconds] = useState(0);
 
   useEffect(() => {
-    if (user) navigate({ to: "/dashboard", replace: true });
+    if (!user) return;
+    let active = true;
+    library
+      .managementAccess()
+      .catch(() => null)
+      .then((access) => {
+        if (active) navigate({ to: getPostLoginTarget(access), replace: true });
+      });
+    return () => {
+      active = false;
+    };
   }, [user, navigate]);
 
   useEffect(() => {

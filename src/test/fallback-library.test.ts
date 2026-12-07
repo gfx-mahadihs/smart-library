@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getPostLoginTarget } from "@/lib/management";
+import { canEnterManagement, getPostLoginTarget } from "@/lib/management";
 import {
   INITIAL_FALLBACK_BOOKS,
+  fallbackLibraryStore,
   isSchemaMissingError,
   resetFallbackLibraryStore,
 } from "@/services/fallback-library-store";
@@ -135,5 +136,44 @@ describe("schema-missing fallback and login routing", () => {
       "/dashboard",
     );
     expect(getPostLoginTarget(null)).toBe("/dashboard");
+  });
+
+  it("blocks student and faculty roles from admin and super admin panels", () => {
+    const studentAccess = fallbackLibraryStore.managementAccess("demo-student");
+    const facultyAccess = fallbackLibraryStore.managementAccess("demo-faculty");
+    expect(studentAccess).toEqual({ staff: false, admin: false, superAdmin: false });
+    expect(facultyAccess).toEqual({ staff: false, admin: false, superAdmin: false });
+    expect(canEnterManagement(studentAccess)).toBe(false);
+    expect(canEnterManagement(facultyAccess)).toBe(false);
+    expect(getPostLoginTarget(studentAccess)).toBe("/dashboard");
+    expect(getPostLoginTarget(facultyAccess)).toBe("/dashboard");
+  });
+
+  it("allows student/faculty reserve & borrow, and enforces suspension and shortage workflow", () => {
+    const resId = fallbackLibraryStore.reserveBook(
+      "demo-student",
+      "fallback-clean-code",
+      "2026-12-20",
+    );
+    expect(resId).toBeTruthy();
+    const reservations = fallbackLibraryStore.listReservations("demo-student");
+    expect(reservations[0]?.preferredDate).toBe("2026-12-20");
+
+    const borrowId = fallbackLibraryStore.borrowBook("demo-faculty", "fallback-clean-code");
+    expect(borrowId).toBeTruthy();
+
+    fallbackLibraryStore.setAccountStatus("demo-student", "suspended");
+    expect(() => fallbackLibraryStore.borrowBook("demo-student", "fallback-mockingbird")).toThrow(
+      /suspended/i,
+    );
+
+    const shortageId = fallbackLibraryStore.reportShortage(
+      "fallback-clean-code",
+      "Clean Code",
+      "High demand for CSE 201",
+    );
+    expect(fallbackLibraryStore.listShortageRequests().length).toBe(1);
+    fallbackLibraryStore.resolveShortage(shortageId, "resolved");
+    expect(fallbackLibraryStore.listShortageRequests()[0]?.status).toBe("resolved");
   });
 });

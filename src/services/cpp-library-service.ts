@@ -1,4 +1,5 @@
 import type {
+  AccountStatus,
   AdminMetrics,
   AppNotification,
   AppRole,
@@ -25,6 +26,7 @@ import type {
   ReadingStats,
   LibraryNotice,
   AdminReport,
+  ShortageRequest,
 } from "@/types/library";
 import type { LibraryService } from "./library-service";
 
@@ -398,4 +400,24 @@ export const cppLibraryService: LibraryService = {
     }
   },
   async waiveFine(_fineId: string, _reason: string): Promise<void> {},
+  async borrowBook(bookId: string): Promise<string> {
+    return this.reserveBook(bookId);
+  },
+  async deleteBook(_bookId: string): Promise<void> {},
+  async setAccountStatus(_userId: string, _status: AccountStatus): Promise<void> {},
+  async listShortageRequests(): Promise<ShortageRequest[]> {
+    return [];
+  },
+  async reportShortage(_bookId: string | null, _title: string, _reason: string): Promise<string> {
+    return "";
+  },
+  async resolveShortage(_id: string, _status: "open" | "resolved"): Promise<void> {},
+  async sendNotification(
+    _userId: string,
+    _title: string,
+    _message: string,
+    _type?: AppNotification["type"],
+  ): Promise<string> {
+    return "";
+  },
 };

@@ -7,6 +7,7 @@ import { AvailabilityBadge, ReservationBadge } from "@/components/books/badges";
 import { ErrorState, LoadingSkeleton } from "@/components/shared/states";
 import { Button } from "@/components/ui/button";
 import {
+  useBorrowBook,
   useFavoriteIds,
   useReservations,
   useReserveBook,
@@ -83,6 +84,7 @@ function BookDetails() {
   const { data: reservations = [] } = useReservations();
   const toggle = useToggleFavorite();
   const reserve = useReserveBook();
+  const borrow = useBorrowBook();
   const joinWaitlist = useJoinWaitlist();
   const leaveWaitlist = useLeaveWaitlist();
   const waitlist = useWaitlist(id);
@@ -91,6 +93,7 @@ function BookDetails() {
   const deleteReview = useDeleteReview();
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewBody, setReviewBody] = useState("");
+  const [preferredDate, setPreferredDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   if (!book) return <ErrorState message="This book could not be found." />;
 
@@ -172,46 +175,73 @@ function BookDetails() {
             )}
 
             {user && (
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-                <Button
-                  variant="hero"
-                  size="xl"
-                  className="sm:w-auto"
-                  disabled={
-                    (!canReserve && book.availableCopies > 0) ||
-                    reserve.isPending ||
-                    joinWaitlist.isPending
-                  }
-                  onClick={() =>
-                    book.availableCopies > 0
-                      ? reserve.mutate(book.id)
-                      : waitlistEntry
-                        ? leaveWaitlist.mutate(book.id)
-                        : joinWaitlist.mutate(book.id)
-                  }
-                >
-                  {active
-                    ? "Already reserved"
-                    : book.availableCopies > 0
-                      ? reserve.isPending
-                        ? "Reserving…"
-                        : "Reserve Book"
-                      : waitlistEntry
-                        ? `Leave waitlist · Position ${waitlistEntry.position}`
-                        : joinWaitlist.isPending
-                          ? "Joining…"
-                          : "Join waitlist"}
-                </Button>
-                <Button
-                  variant="soft"
-                  size="xl"
-                  className="sm:w-auto"
-                  aria-pressed={fav}
-                  onClick={() => toggle.mutate({ bookId: book.id, fav })}
-                >
-                  <Heart className={cn("!size-5", fav && "fill-primary text-primary")} />{" "}
-                  {fav ? "In favorites" : "Add to Favorites"}
-                </Button>
+              <div className="mt-8 space-y-3">
+                {canReserve && (
+                  <label className="flex flex-wrap items-center gap-3 text-sm">
+                    <span className="font-semibold text-muted-foreground">
+                      Preferred reservation date:
+                    </span>
+                    <input
+                      type="date"
+                      min={new Date().toISOString().slice(0, 10)}
+                      value={preferredDate}
+                      onChange={(e) => setPreferredDate(e.target.value)}
+                      className="h-10 rounded-xl border bg-card px-3 text-sm font-medium"
+                    />
+                  </label>
+                )}
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <Button
+                    variant="hero"
+                    size="xl"
+                    className="sm:w-auto"
+                    disabled={
+                      (!canReserve && book.availableCopies > 0) ||
+                      reserve.isPending ||
+                      joinWaitlist.isPending
+                    }
+                    onClick={() =>
+                      book.availableCopies > 0
+                        ? reserve.mutate({ bookId: book.id, preferredDate })
+                        : waitlistEntry
+                          ? leaveWaitlist.mutate(book.id)
+                          : joinWaitlist.mutate(book.id)
+                    }
+                  >
+                    {active
+                      ? "Already reserved"
+                      : book.availableCopies > 0
+                        ? reserve.isPending
+                          ? "Reserving…"
+                          : "Reserve Book"
+                        : waitlistEntry
+                          ? `Leave waitlist · Position ${waitlistEntry.position}`
+                          : joinWaitlist.isPending
+                            ? "Joining…"
+                            : "Join waitlist"}
+                  </Button>
+                  {book.availableCopies > 0 && (
+                    <Button
+                      variant="soft"
+                      size="xl"
+                      className="sm:w-auto"
+                      disabled={borrow.isPending}
+                      onClick={() => borrow.mutate(book.id)}
+                    >
+                      {borrow.isPending ? "Borrowing…" : "Borrow Now"}
+                    </Button>
+                  )}
+                  <Button
+                    variant="soft"
+                    size="xl"
+                    className="sm:w-auto"
+                    aria-pressed={fav}
+                    onClick={() => toggle.mutate({ bookId: book.id, fav })}
+                  >
+                    <Heart className={cn("!size-5", fav && "fill-primary text-primary")} />{" "}
+                    {fav ? "In favorites" : "Add to Favorites"}
+                  </Button>
+                </div>
               </div>
             )}
             {!canReserve && !active && (

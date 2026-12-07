@@ -15,6 +15,7 @@ import {
   useReservations,
   useRecommendations,
   useNotices,
+  useRoles,
 } from "@/hooks/use-library";
 import { daysUntil } from "@/lib/due";
 import { Button } from "@/components/ui/button";
@@ -44,6 +45,7 @@ const seeAll = (to: "/explore" | "/my-library/borrowed" | "/my-library/reservati
 
 function Dashboard() {
   const { data: profile } = useProfile();
+  const { data: roles = [] } = useRoles();
   const books = useBooks({ sort: "popular" });
   const recent = useBooks({ sort: "recent" });
   const cats = useCategories();
@@ -61,12 +63,26 @@ function Dashboard() {
     ["pending", "approved", "ready_for_pickup"].includes(r.status),
   );
   const firstName = profile?.fullName?.split(" ")[0];
+  const roleLabel = roles.includes("faculty")
+    ? "Faculty"
+    : roles.includes("super_admin")
+      ? "Super Admin"
+      : roles.includes("admin")
+        ? "Admin"
+        : roles.includes("librarian")
+          ? "Librarian"
+          : "Student";
 
   return (
     <Page>
-      <header className="mb-8">
-        <p className="text-sm text-muted-foreground">Welcome back,</p>
-        <h1 className="title-lg sm:text-4xl">{firstName || "Reader"}</h1>
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted-foreground">Welcome back,</p>
+          <h1 className="title-lg sm:text-4xl">{firstName || "Reader"}</h1>
+        </div>
+        <span className="rounded-full bg-primary-soft px-3.5 py-1 text-xs font-bold text-primary">
+          {roleLabel} Dashboard
+        </span>
       </header>
 
       {(notices.data ?? []).some((notice) => notice.pinned) && (

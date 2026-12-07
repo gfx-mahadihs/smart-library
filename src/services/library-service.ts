@@ -1,4 +1,5 @@
 import type {
+  AccountStatus,
   AdminMetrics,
   AppNotification,
   AppRole,
@@ -25,6 +26,7 @@ import type {
   ReadingStats,
   LibraryNotice,
   AdminReport,
+  ShortageRequest,
 } from "@/types/library";
 
 /**
@@ -51,7 +53,8 @@ export interface LibraryService {
   removeFavorite(userId: string, bookId: string): Promise<void>;
 
   listReservations(userId: string): Promise<Reservation[]>;
-  reserveBook(bookId: string): Promise<string>;
+  reserveBook(bookId: string, preferredDate?: string): Promise<string>;
+  borrowBook(bookId: string): Promise<string>;
   cancelReservation(reservationId: string): Promise<void>;
 
   listBorrowRecords(userId: string): Promise<BorrowRecord[]>;
@@ -99,4 +102,15 @@ export interface LibraryService {
   deleteNotice(id: string): Promise<void>;
   adminReports(from: string, to: string): Promise<AdminReport>;
   waiveFine(fineId: string, reason: string): Promise<void>;
+  deleteBook(bookId: string): Promise<void>;
+  setAccountStatus(userId: string, status: AccountStatus): Promise<void>;
+  listShortageRequests(): Promise<ShortageRequest[]>;
+  reportShortage(bookId: string | null, title: string, reason: string): Promise<string>;
+  resolveShortage(id: string, status: "open" | "resolved"): Promise<void>;
+  sendNotification(
+    userId: string,
+    title: string,
+    message: string,
+    type?: AppNotification["type"],
+  ): Promise<string>;
 }

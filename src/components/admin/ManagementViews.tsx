@@ -2,7 +2,19 @@ import { useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Pencil, Search, ShieldCheck, ArrowLeft, ExternalLink, Save } from "lucide-react";
+import {
+  Plus,
+  Pencil,
+  Search,
+  ShieldCheck,
+  ArrowLeft,
+  ExternalLink,
+  Save,
+  Trash2,
+  Ban,
+  CheckCircle2,
+  Bell,
+} from "lucide-react";
 import { BookCoverPicker } from "@/components/admin/BookCoverPicker";
 import { library } from "@/services";
 import { useAuth } from "@/contexts/auth-context";
@@ -22,7 +34,21 @@ export function ManagementTitle({ title, action }: { title: string; action?: Rea
 }
 export function Catalogue() {
   const [q, setQ] = useState("");
+  const qc = useQueryClient();
+  const access = useQuery({
+    queryKey: ["management-access"],
+    queryFn: () => library.managementAccess(),
+  });
   const books = useQuery({ queryKey: ["books", { q }], queryFn: () => library.listBooks({ q }) });
+  const remove = useMutation({
+    mutationFn: (bookId: string) => library.deleteBook(bookId),
+    onSuccess: () => {
+      toast.success("Book deleted");
+      qc.invalidateQueries({ queryKey: ["books"] });
+      qc.invalidateQueries({ queryKey: ["public-catalogue"] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
   return (
     <>
       <ManagementTitle
@@ -70,11 +96,27 @@ export function Catalogue() {
                   </p>
                 </div>
               </div>
-              <Button variant="soft" size="sm" asChild className="self-start sm:self-center">
-                <Link to="/admin/books/$id" params={{ id: b.id }}>
-                  <Pencil className="size-4" /> Edit
-                </Link>
-              </Button>
+              <div className="flex items-center gap-2 self-start sm:self-center">
+                <Button variant="soft" size="sm" asChild>
+                  <Link to="/admin/books/$id" params={{ id: b.id }}>
+                    <Pencil className="size-4" /> Edit
+                  </Link>
+                </Button>
+                {access.data?.superAdmin && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={remove.isPending}
+                    onClick={() => {
+                      if (window.confirm(`Delete "${b.title}" from the catalogue?`)) {
+                        remove.mutate(b.id);
+                      }
+                    }}
+                  >
+                    <Trash2 className="size-4 text-destructive" />
+                  </Button>
+                )}
+              </div>
             </div>
           ))}
           {!books.data.length && <p className="py-8 text-muted-foreground">No matching books.</p>}
@@ -384,6 +426,7 @@ function MemberRow({ member, owner }: { member: Member; owner: boolean }) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [role, setRole] = useState<AppRole>(member.roles[0] ?? "student");
+  const suspended = member.accountStatus === "suspended";
   const change = useMutation({
     mutationFn: () => library.setMemberRole(member.id, role),
     onSuccess: () => {
@@ -392,44 +435,103 @@ function MemberRow({ member, owner }: { member: Member; owner: boolean }) {
     },
     onError: (e) => toast.error(e.message),
   });
+  const toggleStatus = useMutation({
+    mutationFn: () => library.setAccountStatus(member.id, suspended ? "active" : "suspended"),
+    onSuccess: () => {
+      toast.success(suspended ? "Account unblocked" : "Account suspended");
+      qc.invalidateQueries({ queryKey: ["management-members"] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  const notify = useMutation({
+    mutationFn: ({ title, message }: { title: string; message: string }) =>
+      library.sendNotification(member.id, title, message),
+    onSuccess: () => toast.success(`Notification sent to ${member.name || member.email}`),
+    onError: (e) => toast.error(e.message),
+  });
   return (
     <div className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:py-5">
       <div className="min-w-0">
-        <p className="font-bold">{member.name || "Unnamed member"}</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="font-bold">{member.name || "Unnamed member"}</p>
+          {suspended && (
+            <span className="rounded-full bg-destructive/15 px-2.5 py-0.5 text-[11px] font-bold text-destructive">
+              Suspended
+            </span>
+          )}
+        </div>
         <p className="break-all text-sm text-muted-foreground">{member.email}</p>
         <p className="mt-1 text-xs text-primary">{member.roles.join(", ").replaceAll("_", " ")}</p>
       </div>
-      {owner && user?.id !== member.id && (
-        <div className="flex flex-wrap gap-2">
-          <select
-            aria-label={`Role for ${member.email}`}
-            className="h-10 rounded-md border bg-card px-3 text-sm"
-            value={role}
-            onChange={(e) => setRole(e.target.value as AppRole)}
-          >
-            {(["student", "faculty", "librarian", "admin", "super_admin"] as AppRole[]).map((r) => (
-              <option key={r} value={r}>
-                {r.replace("_", " ")}
-              </option>
-            ))}
-          </select>
-          <Button
-            variant="soft"
-            disabled={change.isPending || (member.roles.length === 1 && role === member.roles[0])}
-            onClick={() => {
-              if (
-                window.confirm(
-                  `Change ${member.name || member.email}'s role to ${role.replace("_", " ")}?`,
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={notify.isPending}
+          onClick={() => {
+            const title = window.prompt("Notification title", "Library Reminder");
+            if (!title) return;
+            const message = window.prompt(
+              "Notification message",
+              "Please check your due dates or unpaid fines in My Library.",
+            );
+            if (!message) return;
+            notify.mutate({ title, message });
+          }}
+        >
+          <Bell className="size-4" />
+          Notify
+        </Button>
+        {owner && user?.id !== member.id && (
+          <>
+            <select
+              aria-label={`Role for ${member.email}`}
+              className="h-10 rounded-md border bg-card px-3 text-sm"
+              value={role}
+              onChange={(e) => setRole(e.target.value as AppRole)}
+            >
+              {(["student", "faculty", "librarian", "admin", "super_admin"] as AppRole[]).map(
+                (r) => (
+                  <option key={r} value={r}>
+                    {r.replace("_", " ")}
+                  </option>
+                ),
+              )}
+            </select>
+            <Button
+              variant="soft"
+              disabled={change.isPending || (member.roles.length === 1 && role === member.roles[0])}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Change ${member.name || member.email}'s role to ${role.replace("_", " ")}?`,
+                  )
                 )
-              )
-                change.mutate();
-            }}
-          >
-            <ShieldCheck />
-            Update access
-          </Button>
-        </div>
-      )}
+                  change.mutate();
+              }}
+            >
+              <ShieldCheck />
+              Update access
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={toggleStatus.isPending}
+              onClick={() => toggleStatus.mutate()}
+            >
+              {suspended ? (
+                <>
+                  <CheckCircle2 className="size-4 text-primary" /> Unblock
+                </>
+              ) : (
+                <>
+                  <Ban className="size-4 text-destructive" /> Suspend
+                </>
+              )}
+            </Button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -503,6 +605,63 @@ export function Taxonomy({ kind }: { kind: "authors" | "categories" }) {
     </>
   );
 }
+export function ShortageRequests() {
+  const qc = useQueryClient();
+  const requests = useQuery({
+    queryKey: ["shortage-requests"],
+    queryFn: () => library.listShortageRequests(),
+  });
+  const resolve = useMutation({
+    mutationFn: ({ id, status }: { id: string; status: "open" | "resolved" }) =>
+      library.resolveShortage(id, status),
+    onSuccess: () => {
+      toast.success("Shortage request updated");
+      qc.invalidateQueries({ queryKey: ["shortage-requests"] });
+    },
+    onError: (e) => toast.error(e.message),
+  });
+  return (
+    <section className="mt-12 border-t pt-8">
+      <h2 className="mb-5 text-xl font-bold">Book shortage & restock requests</h2>
+      {requests.error ? (
+        <ErrorState message={requests.error.message} />
+      ) : requests.isPending ? (
+        <p>Loading requests…</p>
+      ) : (
+        <ul className="divide-y">
+          {requests.data.map((req) => (
+            <li
+              key={req.id}
+              className="flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <p className="font-bold">{req.title}</p>
+                <p className="text-xs text-muted-foreground">{req.reason}</p>
+              </div>
+              <Button
+                variant="soft"
+                size="sm"
+                disabled={resolve.isPending}
+                onClick={() =>
+                  resolve.mutate({
+                    id: req.id,
+                    status: req.status === "open" ? "resolved" : "open",
+                  })
+                }
+              >
+                {req.status === "open" ? "Mark resolved" : "Reopen"}
+              </Button>
+            </li>
+          ))}
+          {!requests.data.length && (
+            <p className="py-5 text-muted-foreground">No book shortage requests yet.</p>
+          )}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 export function AuditHistory() {
   const audit = useQuery({ queryKey: ["admin-audit"], queryFn: () => library.auditLog() });
   return (

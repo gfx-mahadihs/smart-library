@@ -1,4 +1,5 @@
 export type AppRole = "student" | "faculty" | "librarian" | "admin" | "super_admin";
+export type AccountStatus = "active" | "suspended";
 
 export interface ManagementAccess {
   staff: boolean;
@@ -11,6 +12,7 @@ export interface Member {
   email: string | null;
   department: string | null;
   roles: AppRole[];
+  accountStatus?: AccountStatus;
 }
 export interface BookEdit {
   id?: string;
@@ -110,6 +112,7 @@ export interface Reservation {
   status: ReservationStatus;
   reservedAt: string;
   expiresAt: string | null;
+  preferredDate?: string | null;
   book: Book;
 }
 
@@ -230,4 +233,13 @@ export interface AdminReport {
   byDepartment: Array<{ department: string; borrowCount: number }>;
   overdue: Array<{ id: string; title: string; fullName: string; email: string; dueAt: string }>;
   finesCollected: number;
+}
+
+export interface ShortageRequest {
+  id: string;
+  bookId: string | null;
+  title: string;
+  reason: string;
+  status: "open" | "resolved";
+  createdAt: string;
 }

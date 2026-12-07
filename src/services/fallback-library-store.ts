@@ -1,4 +1,5 @@
 import type {
+  AccountStatus,
   AdminMetrics,
   AdminReport,
   AppNotification,
@@ -22,6 +23,7 @@ import type {
   RenewLoanResult,
   Reservation,
   ReservationStatus,
+  ShortageRequest,
   StaffFine,
   StaffReservation,
   WaitlistEntry,
@@ -369,6 +371,7 @@ interface FallbackState {
   settings: LibrarySettings;
   profiles: Map<string, Profile>;
   rolesByUser: Map<string, AppRole[]>;
+  accountStatusByUser: Map<string, AccountStatus>;
   favoritesByUser: Map<string, string[]>;
   reservations: Array<Reservation & { userId: string }>;
   borrows: Array<BorrowRecord & { userId: string }>;
@@ -378,6 +381,7 @@ interface FallbackState {
   reviews: BookReview[];
   waitlists: Map<string, WaitlistEntry[]>;
   notices: LibraryNotice[];
+  shortageRequests: ShortageRequest[];
   auditLogs: AuditEntry[];
 }
 
@@ -418,8 +422,72 @@ function createInitialState(): FallbackState {
       reservationHoldHours: 48,
       fineCapPerLoan: 100,
     },
-    profiles: new Map(),
-    rolesByUser: new Map(),
+    profiles: new Map<string, Profile>([
+      [
+        "demo-student",
+        {
+          id: "demo-student",
+          fullName: "Ayesha Rahman",
+          email: "student@university.edu",
+          universityId: null,
+          studentId: "2026-1-60-001",
+          department: "CSE",
+          semester: "Spring 2026",
+          avatarUrl: null,
+          language: "en",
+          notifyEmail: true,
+          notifyDueDates: true,
+          onboardingComplete: true,
+          textSize: "normal",
+        },
+      ],
+      [
+        "demo-faculty",
+        {
+          id: "demo-faculty",
+          fullName: "Dr. Tariq Hasan",
+          email: "faculty@university.edu",
+          universityId: "FAC-104",
+          studentId: "FAC-104",
+          department: "CSE",
+          semester: null,
+          avatarUrl: null,
+          language: "en",
+          notifyEmail: true,
+          notifyDueDates: true,
+          onboardingComplete: true,
+          textSize: "normal",
+        },
+      ],
+      [
+        "demo-admin",
+        {
+          id: "demo-admin",
+          fullName: "Nadia Karim",
+          email: "admin@university.edu",
+          universityId: "ADM-01",
+          studentId: "ADM-01",
+          department: "Library",
+          semester: null,
+          avatarUrl: null,
+          language: "en",
+          notifyEmail: true,
+          notifyDueDates: true,
+          onboardingComplete: true,
+          textSize: "normal",
+        },
+      ],
+    ]),
+    rolesByUser: new Map<string, AppRole[]>([
+      ["demo-student", ["student"]],
+      ["demo-faculty", ["faculty"]],
+      ["demo-admin", ["admin"]],
+    ]),
+    accountStatusByUser: new Map<string, AccountStatus>([
+      ["demo-student", "active"],
+      ["demo-faculty", "active"],
+      ["demo-admin", "active"],
+    ]),
     favoritesByUser: new Map(),
     reservations: [],
     borrows: [],
@@ -430,7 +498,7 @@ function createInitialState(): FallbackState {
         userId: "default",
         type: "announcement",
         title: "Welcome to গ্রন্থাগার",
-        message: "Explore the curated library collection or open the admin panel to manage books.",
+        message: "Explore the curated library collection, reserve books, or track due dates.",
         link: "/explore",
         readAt: null,
         createdAt: new Date().toISOString(),
@@ -449,6 +517,7 @@ function createInitialState(): FallbackState {
         createdAt: new Date().toISOString(),
       },
     ],
+    shortageRequests: [],
     auditLogs: [
       {
         id: "fallback-audit-1",
@@ -509,12 +578,36 @@ function ensureProfile(
   return created;
 }
 
-function ensureRoles(userId: string): AppRole[] {
+function ensureRoles(userId: string, roleHint?: AppRole | null): AppRole[] {
   const existing = state.rolesByUser.get(userId);
   if (existing) return existing;
-  const defaults: AppRole[] = ["super_admin", "admin", "librarian"];
+  const defaults: AppRole[] =
+    roleHint === "student" || roleHint === "faculty"
+      ? [roleHint]
+      : ["super_admin", "admin", "librarian"];
   state.rolesByUser.set(userId, defaults);
   return defaults;
+}
+
+function pushNotification(
+  userId: string,
+  type: AppNotification["type"],
+  title: string,
+  message: string,
+  link = "/notifications",
+): string {
+  const id = `notif-${crypto.randomUUID()}`;
+  state.notifications.unshift({
+    id,
+    userId,
+    type,
+    title,
+    message,
+    link,
+    readAt: null,
+    createdAt: new Date().toISOString(),
+  });
+  return id;
 }
 
 export const fallbackLibraryStore = {
@@ -601,22 +694,28 @@ export const fallbackLibraryStore = {
     state.profiles.set(userId, { ...current, ...patch });
   },
 
-  getRoles(userId: string): AppRole[] {
-    return ensureRoles(userId);
+  getRoles(userId: string, roleHint?: AppRole | null): AppRole[] {
+    return ensureRoles(userId, roleHint);
   },
 
-  managementAccess(): ManagementAccess {
-    return { staff: true, admin: true, superAdmin: true };
+  managementAccess(userId?: string, roleHint?: AppRole | null): ManagementAccess {
+    if (!userId) return { staff: true, admin: true, superAdmin: true };
+    const roles = ensureRoles(userId, roleHint);
+    const superAdmin = roles.includes("super_admin");
+    const admin = superAdmin || roles.includes("admin");
+    const staff = admin || roles.includes("librarian");
+    return { staff, admin, superAdmin };
   },
 
   managementMembers(currentUser?: {
     id: string;
     email?: string | null;
     fullName?: string | null;
+    roleHint?: AppRole | null;
   }): Member[] {
     if (currentUser) {
       ensureProfile(currentUser.id, currentUser);
-      ensureRoles(currentUser.id);
+      ensureRoles(currentUser.id, currentUser.roleHint);
     }
     const members: Member[] = [];
     for (const [id, profile] of state.profiles.entries()) {
@@ -626,15 +725,7 @@ export const fallbackLibraryStore = {
         email: profile.email,
         department: profile.department,
         roles: ensureRoles(id),
-      });
-    }
-    if (!members.length) {
-      members.push({
-        id: "fallback-admin",
-        name: "Library Admin",
-        email: "admin@library.local",
-        department: "CSE",
-        roles: ["super_admin", "admin"],
+        accountStatus: state.accountStatusByUser.get(id) ?? "active",
       });
     }
     return members;
@@ -674,9 +765,20 @@ export const fallbackLibraryStore = {
       .map(({ userId: _u, ...rest }) => rest);
   },
 
-  reserveBook(userId: string, bookId: string): string {
+  reserveBook(userId: string, bookId: string, preferredDate?: string): string {
+    if ((state.accountStatusByUser.get(userId) ?? "active") === "suspended") {
+      throw new Error("Your account is suspended. Please contact a Super Admin.");
+    }
     const book = state.books.find((b) => b.id === bookId);
     if (!book) throw new Error("Book not found");
+    if (book.availableCopies <= 0) throw new Error("No copies are currently available.");
+    const duplicate = state.reservations.find(
+      (r) =>
+        r.userId === userId &&
+        r.book.id === bookId &&
+        ["pending", "approved", "ready_for_pickup"].includes(r.status),
+    );
+    if (duplicate) throw new Error("You already have an active reservation for this book.");
     const id = `res-${crypto.randomUUID()}`;
     const now = new Date();
     const expires = new Date(now.getTime() + state.settings.reservationHoldHours * 3600 * 1000);
@@ -686,8 +788,55 @@ export const fallbackLibraryStore = {
       status: "pending",
       reservedAt: now.toISOString(),
       expiresAt: expires.toISOString(),
+      preferredDate: preferredDate || null,
       book,
     });
+    pushNotification(
+      userId,
+      "reservation",
+      "Reservation submitted",
+      `Your reservation for "${book.title}" is pending admin confirmation.`,
+      "/my-library/reservations",
+    );
+    return id;
+  },
+
+  borrowBook(userId: string, bookId: string): string {
+    if ((state.accountStatusByUser.get(userId) ?? "active") === "suspended") {
+      throw new Error("Your account is suspended. Please contact a Super Admin.");
+    }
+    const book = state.books.find((b) => b.id === bookId);
+    if (!book) throw new Error("Book not found");
+    if (book.availableCopies <= 0) throw new Error("No copies are currently available.");
+    const alreadyBorrowed = state.borrows.find(
+      (b) => b.userId === userId && b.book.id === bookId && !b.returnedAt,
+    );
+    if (alreadyBorrowed) throw new Error("You already have this book borrowed.");
+    const copy = (state.copiesByBook.get(bookId) ?? []).find((c) => c.status === "available");
+    if (!copy) throw new Error("No available physical copy found.");
+    copy.status = "borrowed";
+    book.availableCopies = Math.max(0, book.availableCopies - 1);
+    const now = new Date();
+    const due = new Date(now.getTime() + state.settings.loanDays * 86400 * 1000);
+    const id = `borrow-${crypto.randomUUID()}`;
+    state.borrows.unshift({
+      id,
+      userId,
+      borrowedAt: now.toISOString(),
+      dueAt: due.toISOString(),
+      returnedAt: null,
+      status: "active",
+      barcode: copy.barcode,
+      book,
+      renewalCount: 0,
+    });
+    pushNotification(
+      userId,
+      "availability",
+      "Book borrowed",
+      `You borrowed "${book.title}". Due back on ${due.toLocaleDateString()}.`,
+      "/my-library/borrowed",
+    );
     return id;
   },
 
@@ -1104,5 +1253,61 @@ export const fallbackLibraryStore = {
         .filter((f) => f.status === "paid")
         .reduce((sum, f) => sum + f.amount, 0),
     };
+  },
+
+  deleteBook(bookId: string) {
+    state.books = state.books.filter((b) => b.id !== bookId);
+    state.copiesByBook.delete(bookId);
+    state.auditLogs.unshift({
+      id: `audit-${crypto.randomUUID()}`,
+      actor_id: "super_admin",
+      action: "delete_book",
+      entity: "books",
+      entity_id: bookId,
+      created_at: new Date().toISOString(),
+    });
+  },
+
+  setAccountStatus(userId: string, status: AccountStatus) {
+    state.accountStatusByUser.set(userId, status);
+    state.auditLogs.unshift({
+      id: `audit-${crypto.randomUUID()}`,
+      actor_id: "super_admin",
+      action: `set_account_status_${status}`,
+      entity: "profiles",
+      entity_id: userId,
+      created_at: new Date().toISOString(),
+    });
+  },
+
+  listShortageRequests(): ShortageRequest[] {
+    return [...state.shortageRequests];
+  },
+
+  reportShortage(bookId: string | null, title: string, reason: string): string {
+    const id = `shortage-${crypto.randomUUID()}`;
+    state.shortageRequests.unshift({
+      id,
+      bookId,
+      title: title.trim(),
+      reason: reason.trim(),
+      status: "open",
+      createdAt: new Date().toISOString(),
+    });
+    return id;
+  },
+
+  resolveShortage(id: string, status: "open" | "resolved") {
+    const req = state.shortageRequests.find((s) => s.id === id);
+    if (req) req.status = status;
+  },
+
+  sendNotification(
+    userId: string,
+    title: string,
+    message: string,
+    type: AppNotification["type"] = "announcement",
+  ): string {
+    return pushNotification(userId, type, title.trim(), message.trim());
   },
 };

@@ -6,6 +6,7 @@ import type { LibraryService } from "./library-service";
 import { validateBookCover } from "@/lib/book-cover-upload";
 import { fallbackLibraryStore, isSchemaMissingError } from "./fallback-library-store";
 import type {
+  AccountStatus,
   AdminMetrics,
   AppNotification,
   AppRole,
@@ -23,6 +24,7 @@ import type {
   ReadingList,
   ReadingStats,
   AdminReport,
+  ShortageRequest,
 } from "@/types/library";
 
 const BOOK_SELECT =
@@ -72,10 +74,14 @@ async function currentAuthHints() {
     const { data } = await supabase.auth.getUser();
     const user = data.user;
     if (!user) return undefined;
+    const rawRole = user.user_metadata?.role as string | undefined;
+    const roleHint: AppRole | null =
+      rawRole === "student" || rawRole === "faculty" ? rawRole : null;
     return {
       id: user.id,
       email: user.email ?? null,
       fullName: (user.user_metadata?.full_name as string | undefined) ?? null,
+      roleHint,
     };
   } catch {
     return undefined;
@@ -308,7 +314,10 @@ export const cloudLibraryService: LibraryService = {
         fail(error);
         return (data ?? []).map((r) => r.role as AppRole);
       },
-      () => fallbackLibraryStore.getRoles(userId),
+      async () => {
+        const hints = await currentAuthHints();
+        return fallbackLibraryStore.getRoles(userId, hints?.roleHint);
+      },
     );
   },
 
@@ -390,7 +399,7 @@ export const cloudLibraryService: LibraryService = {
     );
   },
 
-  reserveBook(bookId) {
+  reserveBook(bookId, preferredDate) {
     return withFallback(
       async () => {
         const { data, error } = await supabase.rpc("reserve_book", { _book_id: bookId });
@@ -399,7 +408,21 @@ export const cloudLibraryService: LibraryService = {
       },
       async () => {
         const hints = await currentAuthHints();
-        return fallbackLibraryStore.reserveBook(hints?.id ?? "default", bookId);
+        return fallbackLibraryStore.reserveBook(hints?.id ?? "default", bookId, preferredDate);
+      },
+    );
+  },
+
+  borrowBook(bookId) {
+    return withFallback(
+      async () => {
+        const { data, error } = await supabase.rpc("reserve_book", { _book_id: bookId });
+        fail(error);
+        return data as string;
+      },
+      async () => {
+        const hints = await currentAuthHints();
+        return fallbackLibraryStore.borrowBook(hints?.id ?? "default", bookId);
       },
     );
   },
@@ -638,7 +661,10 @@ export const cloudLibraryService: LibraryService = {
         fail(error);
         return data as unknown as ManagementAccess;
       },
-      () => fallbackLibraryStore.managementAccess(),
+      async () => {
+        const hints = await currentAuthHints();
+        return fallbackLibraryStore.managementAccess(hints?.id, hints?.roleHint);
+      },
     );
   },
 
@@ -1130,6 +1156,94 @@ export const cloudLibraryService: LibraryService = {
         fail(error);
       },
       () => fallbackLibraryStore.waiveFine(fineId),
+    );
+  },
+
+  deleteBook(bookId) {
+    return withFallback(
+      async () => {
+        const { error } = await rpc("super_admin_delete_book", { _book_id: bookId });
+        fail(error);
+      },
+      () => fallbackLibraryStore.deleteBook(bookId),
+    );
+  },
+
+  setAccountStatus(userId, status: AccountStatus) {
+    return withFallback(
+      async () => {
+        const { error } = await rpc("super_admin_set_account_status", {
+          _user_id: userId,
+          _status: status,
+        });
+        fail(error);
+      },
+      () => fallbackLibraryStore.setAccountStatus(userId, status),
+    );
+  },
+
+  listShortageRequests() {
+    return withFallback(
+      async () => {
+        const { data, error } = await db()
+          .from("book_shortage_requests")
+          .select("id,book_id,title,reason,status,created_at")
+          .order("created_at", { ascending: false });
+        fail(error);
+        return (data ?? []).map((r: Row) => ({
+          id: r.id,
+          bookId: r.book_id,
+          title: r.title,
+          reason: r.reason,
+          status: r.status,
+          createdAt: r.created_at,
+        })) as ShortageRequest[];
+      },
+      () => fallbackLibraryStore.listShortageRequests(),
+    );
+  },
+
+  reportShortage(bookId, title, reason) {
+    return withFallback(
+      async () => {
+        const { data, error } = await rpc("admin_report_shortage", {
+          _book_id: bookId,
+          _title: title,
+          _reason: reason,
+        });
+        fail(error);
+        return data as string;
+      },
+      () => fallbackLibraryStore.reportShortage(bookId, title, reason),
+    );
+  },
+
+  resolveShortage(id, status) {
+    return withFallback(
+      async () => {
+        const { error } = await rpc("super_admin_resolve_shortage", {
+          _id: id,
+          _status: status,
+        });
+        fail(error);
+      },
+      () => fallbackLibraryStore.resolveShortage(id, status),
+    );
+  },
+
+  sendNotification(userId, title, message, type = "announcement") {
+    return withFallback(
+      async () => {
+        const { data, error } = await rpc("admin_send_notification", {
+          _user_id: userId,
+          _title: title,
+          _message: message,
+          _type: type,
+        });
+        fail(error);
+        return data as string;
+      },
+      () => fallbackLibraryStore.sendNotification(userId, title, message, type),
     );
   },
 };

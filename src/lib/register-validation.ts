@@ -2,11 +2,12 @@ import { z } from "zod";
 
 export const registerSchema = z
   .object({
+    role: z.enum(["student", "faculty"]).default("student"),
     fullName: z.string().trim().min(2, "Enter your full name").max(120),
     studentId: z
       .string()
       .trim()
-      .min(1, "Student ID is required")
+      .min(1, "Student or Faculty ID is required")
       .regex(/^[A-Za-z0-9-]+$/, "Use letters, numbers and dashes only")
       .max(40),
     email: z.string().trim().email("Enter a valid email address").max(255),

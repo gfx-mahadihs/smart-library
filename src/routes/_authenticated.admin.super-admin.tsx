@@ -1,5 +1,5 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { Members, AuditHistory } from "@/components/admin/ManagementViews";
+import { Members, AuditHistory, ShortageRequests } from "@/components/admin/ManagementViews";
 import { managementHead } from "@/lib/management";
 export const Route = createFileRoute("/_authenticated/admin/super-admin")({
   beforeLoad: ({ context }) => {
@@ -13,6 +13,7 @@ function View() {
   return (
     <>
       <Members owner />
+      <ShortageRequests />
       <AuditHistory />
     </>
   );

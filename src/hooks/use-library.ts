@@ -139,13 +139,34 @@ export function useToggleFavorite() {
 export function useReserveBook() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (bookId: string) => library.reserveBook(bookId),
+    mutationFn: (input: string | { bookId: string; preferredDate?: string }) =>
+      typeof input === "string"
+        ? library.reserveBook(input)
+        : library.reserveBook(input.bookId, input.preferredDate),
     onSuccess: () => {
       toast.success("Reservation created", {
         description: "You'll be notified when it's ready for pickup.",
       });
       qc.invalidateQueries({ queryKey: ["public-catalogue"] });
       qc.invalidateQueries({ queryKey: ["reservations"] });
+      qc.invalidateQueries({ queryKey: ["book"] });
+      qc.invalidateQueries({ queryKey: ["books"] });
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+    },
+    onError: (e) => toast.error((e as Error).message),
+  });
+}
+
+export function useBorrowBook() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (bookId: string) => library.borrowBook(bookId),
+    onSuccess: () => {
+      toast.success("Book borrowed", {
+        description: "Check My Library for your due date.",
+      });
+      qc.invalidateQueries({ queryKey: ["public-catalogue"] });
+      qc.invalidateQueries({ queryKey: ["borrows"] });
       qc.invalidateQueries({ queryKey: ["book"] });
       qc.invalidateQueries({ queryKey: ["books"] });
       qc.invalidateQueries({ queryKey: ["notifications"] });

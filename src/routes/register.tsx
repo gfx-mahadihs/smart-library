@@ -32,6 +32,7 @@ function Register() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState<RegisterForm>({
+    role: "student",
     fullName: "",
     studentId: "",
     email: "",
@@ -98,6 +99,7 @@ function Register() {
         data: {
           full_name: result.data.fullName,
           student_id: result.data.studentId,
+          role: result.data.role,
         },
       },
     });
@@ -157,6 +159,29 @@ function Register() {
   return (
     <AuthShell muted="Create your" title="Library Account" compact>
       <form onSubmit={submit} noValidate className="space-y-4">
+        <Field id="role" label="Account type" error={errors.role}>
+          <div className="grid grid-cols-2 gap-2">
+            {(
+              [
+                ["student", "Student"],
+                ["faculty", "Faculty"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setForm((current) => ({ ...current, role: value }))}
+                className={`h-11 rounded-2xl border text-sm font-semibold transition-colors ${
+                  form.role === value
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-card text-foreground hover:bg-muted"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Field>
         <Field id="fullName" label="Full name" error={errors.fullName}>
           <input
             id="fullName"
@@ -169,7 +194,11 @@ function Register() {
             placeholder="Ayesha Rahman"
           />
         </Field>
-        <Field id="studentId" label="Student ID" error={errors.studentId}>
+        <Field
+          id="studentId"
+          label={form.role === "faculty" ? "Faculty ID" : "Student ID"}
+          error={errors.studentId}
+        >
           <input
             id="studentId"
             type="text"

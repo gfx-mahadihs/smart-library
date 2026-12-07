@@ -94,7 +94,10 @@ function AuthCallback() {
             .catch(() => null)
             .then((access) => {
               if (!cancelled) {
-                window.setTimeout(() => navigate({ to: getPostLoginTarget(access), replace: true }), 1200);
+                window.setTimeout(
+                  () => navigate({ to: getPostLoginTarget(access), replace: true }),
+                  1200,
+                );
               }
             });
         }
@@ -117,7 +120,10 @@ function AuthCallback() {
         setStatus("success");
         const access = await library.managementAccess().catch(() => null);
         if (!cancelled) {
-          window.setTimeout(() => navigate({ to: getPostLoginTarget(access), replace: true }), 1200);
+          window.setTimeout(
+            () => navigate({ to: getPostLoginTarget(access), replace: true }),
+            1200,
+          );
         }
       } else {
         const access = await library.managementAccess().catch(() => null);

@@ -468,7 +468,9 @@ export function resetFallbackLibraryStore() {
   state = createInitialState();
 }
 
-export function isSchemaMissingError(error: { code?: string; message?: string } | null | undefined) {
+export function isSchemaMissingError(
+  error: { code?: string; message?: string } | null | undefined,
+) {
   if (!error) return false;
   const code = error.code ?? "";
   const msg = (error.message ?? "").toLowerCase();
@@ -482,7 +484,10 @@ export function isSchemaMissingError(error: { code?: string; message?: string } 
   );
 }
 
-function ensureProfile(userId: string, hints?: { email?: string | null; fullName?: string | null }): Profile {
+function ensureProfile(
+  userId: string,
+  hints?: { email?: string | null; fullName?: string | null },
+): Profile {
   const existing = state.profiles.get(userId);
   if (existing) return existing;
   const created: Profile = {
@@ -535,7 +540,12 @@ export const fallbackLibraryStore = {
     if (f.year) {
       books = books.filter((b) => b.publicationYear === f.year);
     }
-    const term = f.q ? f.q.replace(/[%,()*]/g, " ").trim().toLowerCase() : "";
+    const term = f.q
+      ? f.q
+          .replace(/[%,()*]/g, " ")
+          .trim()
+          .toLowerCase()
+      : "";
     if (term) {
       books = books.filter((b) =>
         [b.title, b.isbn, b.department ?? "", b.category?.name ?? "", ...b.authors]
@@ -599,7 +609,11 @@ export const fallbackLibraryStore = {
     return { staff: true, admin: true, superAdmin: true };
   },
 
-  managementMembers(currentUser?: { id: string; email?: string | null; fullName?: string | null }): Member[] {
+  managementMembers(currentUser?: {
+    id: string;
+    email?: string | null;
+    fullName?: string | null;
+  }): Member[] {
     if (currentUser) {
       ensureProfile(currentUser.id, currentUser);
       ensureRoles(currentUser.id);
@@ -683,15 +697,11 @@ export const fallbackLibraryStore = {
   },
 
   listBorrowRecords(userId: string): BorrowRecord[] {
-    return state.borrows
-      .filter((b) => b.userId === userId)
-      .map(({ userId: _u, ...rest }) => rest);
+    return state.borrows.filter((b) => b.userId === userId).map(({ userId: _u, ...rest }) => rest);
   },
 
   listFines(userId: string): Fine[] {
-    return state.fines
-      .filter((f) => f.userId === userId)
-      .map(({ userId: _u, ...rest }) => rest);
+    return state.fines.filter((f) => f.userId === userId).map(({ userId: _u, ...rest }) => rest);
   },
 
   listNotifications(userId: string): AppNotification[] {

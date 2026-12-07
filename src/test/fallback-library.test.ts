@@ -131,7 +131,9 @@ describe("schema-missing fallback and login routing", () => {
   it("routes staff/admin logins to /admin and regular readers to /dashboard", () => {
     expect(getPostLoginTarget({ staff: true, admin: true, superAdmin: false })).toBe("/admin");
     expect(getPostLoginTarget({ staff: true, admin: false, superAdmin: false })).toBe("/admin");
-    expect(getPostLoginTarget({ staff: false, admin: false, superAdmin: false })).toBe("/dashboard");
+    expect(getPostLoginTarget({ staff: false, admin: false, superAdmin: false })).toBe(
+      "/dashboard",
+    );
     expect(getPostLoginTarget(null)).toBe("/dashboard");
   });
 });

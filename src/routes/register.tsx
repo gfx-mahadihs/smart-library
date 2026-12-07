@@ -98,7 +98,7 @@ function Register() {
         emailRedirectTo: `${window.location.origin}/auth-callback`,
         data: {
           full_name: result.data.fullName,
-          student_id: result.data.studentId,
+          ...(result.data.studentId ? { student_id: result.data.studentId } : {}),
           role: result.data.role,
         },
       },
@@ -196,7 +196,7 @@ function Register() {
         </Field>
         <Field
           id="studentId"
-          label={form.role === "faculty" ? "Faculty ID" : "Student ID"}
+          label={form.role === "faculty" ? "Faculty ID (optional)" : "Student ID (optional)"}
           error={errors.studentId}
         >
           <input

@@ -7,9 +7,10 @@ export const registerSchema = z
     studentId: z
       .string()
       .trim()
-      .min(1, "Student or Faculty ID is required")
-      .regex(/^[A-Za-z0-9-]+$/, "Use letters, numbers and dashes only")
-      .max(40),
+      .max(40)
+      .refine((v) => !v || /^[A-Za-z0-9-]+$/.test(v), "Use letters, numbers and dashes only")
+      .optional()
+      .default(""),
     email: z.string().trim().email("Enter a valid email address").max(255),
     password: z
       .string()

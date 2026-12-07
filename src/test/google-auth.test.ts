@@ -27,7 +27,16 @@ describe("Google authentication integration", () => {
     expect(register).toContain("EyeOff");
   });
 
-  it("validates mismatched passwords, weak passwords and missing student IDs", () => {
+  it("validates mismatched passwords, weak passwords and optional student IDs", () => {
+    expect(
+      registerSchema.safeParse({
+        fullName: "Ayesha Rahman",
+        studentId: "",
+        email: "ayesha@example.com",
+        password: "Password1",
+        confirmPassword: "Password1",
+      }).success,
+    ).toBe(true);
     expect(
       registerSchema.safeParse({
         fullName: "Ayesha Rahman",

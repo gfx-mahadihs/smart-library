@@ -35,6 +35,9 @@ function Register() {
     role: "student",
     fullName: "",
     studentId: "",
+    phone: "",
+    department: "",
+    academicInfo: "",
     email: "",
     password: "",
     confirmPassword: "",
@@ -99,6 +102,9 @@ function Register() {
         data: {
           full_name: result.data.fullName,
           ...(result.data.studentId ? { student_id: result.data.studentId } : {}),
+          ...(result.data.phone ? { phone: result.data.phone } : {}),
+          ...(result.data.department ? { department: result.data.department } : {}),
+          ...(result.data.academicInfo ? { academic_info: result.data.academicInfo } : {}),
           role: result.data.role,
         },
       },
@@ -208,6 +214,42 @@ function Register() {
             aria-invalid={!!errors.studentId}
             onChange={set("studentId")}
             placeholder="2026-1-60-001"
+          />
+        </Field>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field id="phone" label="Mobile Number (optional)" error={errors.phone}>
+            <input
+              id="phone"
+              type="tel"
+              className={inputCls}
+              value={form.phone}
+              onChange={set("phone")}
+              placeholder="+8801700000000"
+            />
+          </Field>
+          <Field id="department" label="Department (optional)" error={errors.department}>
+            <input
+              id="department"
+              type="text"
+              className={inputCls}
+              value={form.department}
+              onChange={set("department")}
+              placeholder="CSE / English / Physics"
+            />
+          </Field>
+        </div>
+        <Field
+          id="academicInfo"
+          label={form.role === "faculty" ? "Designation (optional)" : "Semester / Year (optional)"}
+          error={errors.academicInfo}
+        >
+          <input
+            id="academicInfo"
+            type="text"
+            className={inputCls}
+            value={form.academicInfo}
+            onChange={set("academicInfo")}
+            placeholder={form.role === "faculty" ? "Assistant Professor" : "Spring 2026"}
           />
         </Field>
         <Field id="email" label="Email" error={errors.email}>

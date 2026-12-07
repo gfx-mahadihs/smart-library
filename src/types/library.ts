@@ -105,6 +105,7 @@ export interface Profile {
   notifyDueDates: boolean;
   onboardingComplete: boolean;
   textSize: "small" | "normal" | "large";
+  accountStatus?: AccountStatus;
 }
 
 export interface Reservation {

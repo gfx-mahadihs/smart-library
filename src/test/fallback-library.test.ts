@@ -83,9 +83,11 @@ describe("schema-missing fallback and login routing", () => {
     expect(isSchemaMissingError({ code: "23505", message: "duplicate key value" })).toBe(false);
   });
 
-  it("provides 14 curated books across multiple categories", () => {
-    expect(INITIAL_FALLBACK_BOOKS.length).toBeGreaterThanOrEqual(14);
+  it("provides 100 curated books across multiple departments and categories", () => {
+    expect(INITIAL_FALLBACK_BOOKS.length).toBe(100);
     expect(INITIAL_FALLBACK_BOOKS.map((b) => b.title)).toContain("Clean Code");
+    expect(INITIAL_FALLBACK_BOOKS.map((b) => b.title)).toContain("Cosmos");
+    expect(INITIAL_FALLBACK_BOOKS.map((b) => b.title)).toContain("Pride and Prejudice");
     expect(INITIAL_FALLBACK_BOOKS.map((b) => b.title)).toContain("Gitanjali");
   });
 
@@ -129,7 +131,10 @@ describe("schema-missing fallback and login routing", () => {
     expect(updatedBooks.length).toBe(INITIAL_FALLBACK_BOOKS.length + 1);
   });
 
-  it("routes staff/admin logins to /admin and regular readers to /dashboard", () => {
+  it("routes superAdmin to /admin/super-admin, admin/staff to /admin, and readers to /dashboard", () => {
+    expect(getPostLoginTarget({ staff: true, admin: true, superAdmin: true })).toBe(
+      "/admin/super-admin",
+    );
     expect(getPostLoginTarget({ staff: true, admin: true, superAdmin: false })).toBe("/admin");
     expect(getPostLoginTarget({ staff: true, admin: false, superAdmin: false })).toBe("/admin");
     expect(getPostLoginTarget({ staff: false, admin: false, superAdmin: false })).toBe(

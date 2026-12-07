@@ -251,7 +251,7 @@ export const cloudLibraryService: LibraryService = {
   },
 
   getProfile(userId) {
-    return withFallback(
+    return withFallback<Profile | null>(
       async () => {
         const { data, error } = await supabase
           .from("profiles")
@@ -275,6 +275,7 @@ export const cloudLibraryService: LibraryService = {
           notifyDueDates: profile.notify_due_dates,
           onboardingComplete: profile.onboarding_complete ?? false,
           textSize: profile.text_size ?? "normal",
+          accountStatus: profile.account_status === "suspended" ? "suspended" : "active",
         } satisfies Profile;
       },
       async () => fallbackLibraryStore.getProfile(userId, await currentAuthHints()),
@@ -673,7 +674,24 @@ export const cloudLibraryService: LibraryService = {
       async () => {
         const { data, error } = await supabase.rpc("management_members");
         fail(error);
-        return data as unknown as Member[];
+        const members = (data ?? []) as unknown as Member[];
+        const ids = members.map((m) => m.id);
+        if (ids.length) {
+          const { data: statuses } = await db()
+            .from("profiles")
+            .select("id,account_status")
+            .in("id", ids);
+          const statusMap = new Map(
+            ((statuses ?? []) as Row[]).map((s: Row) => [s.id, s.account_status]),
+          );
+          return members.map((m) => ({
+            ...m,
+            accountStatus: (statusMap.get(m.id) === "suspended"
+              ? "suspended"
+              : "active") as AccountStatus,
+          }));
+        }
+        return members;
       },
       async () => fallbackLibraryStore.managementMembers(await currentAuthHints()),
     );

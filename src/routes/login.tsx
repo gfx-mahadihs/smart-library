@@ -26,12 +26,12 @@ export const Route = createFileRoute("/login")({
 });
 
 const schema = z.object({
-  email: z.string().trim().email("Enter a valid email address"),
+  email: z.string().trim().min(3, "Enter your email or mobile number"),
   password: z.string().min(1, "Enter your password"),
 });
 
 function Login() {
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [showEmail, setShowEmail] = useState(false);
   const [form, setForm] = useState({ email: "", password: "" });
@@ -44,16 +44,23 @@ function Login() {
   useEffect(() => {
     if (!user) return;
     let active = true;
-    library
-      .managementAccess()
-      .catch(() => null)
-      .then((access) => {
-        if (active) navigate({ to: getPostLoginTarget(access), replace: true });
-      });
+    void (async () => {
+      const [profile, access] = await Promise.all([
+        library.getProfile(user.id).catch(() => null),
+        library.managementAccess().catch(() => null),
+      ]);
+      if (!active) return;
+      if (profile?.accountStatus === "suspended") {
+        toast.error("Your account has been suspended. Please contact an administrator.");
+        await signOut();
+        return;
+      }
+      navigate({ to: getPostLoginTarget(access), replace: true });
+    })();
     return () => {
       active = false;
     };
-  }, [user, navigate]);
+  }, [user, navigate, signOut]);
 
   useEffect(() => {
     if (!resendSeconds) return;
@@ -70,7 +77,11 @@ function Login() {
     }
     setErrors({});
     setBusy(true);
-    const { error } = await supabase.auth.signInWithPassword(r.data);
+    const id = r.data.email;
+    const credentials = id.includes("@")
+      ? { email: id, password: r.data.password }
+      : { phone: id, password: r.data.password };
+    const { data, error } = await supabase.auth.signInWithPassword(credentials);
     setBusy(false);
     if (error) {
       if (
@@ -84,10 +95,18 @@ function Login() {
       }
       toast.error(
         error.message === "Invalid login credentials"
-          ? "Incorrect email or password."
+          ? "Incorrect email/mobile or password."
           : "Could not sign in. Please try again.",
       );
       return;
+    }
+    if (data.user) {
+      const profile = await library.getProfile(data.user.id).catch(() => null);
+      if (profile?.accountStatus === "suspended") {
+        await supabase.auth.signOut();
+        toast.error("Your account has been suspended. Please contact an administrator.");
+        return;
+      }
     }
     toast.success("Welcome back!");
   };
@@ -133,16 +152,16 @@ function Login() {
             exit={{ opacity: 0 }}
             className="space-y-4"
           >
-            <Field id="email" label="Email" error={errors.email}>
+            <Field id="email" label="Email or Mobile Number" error={errors.email}>
               <input
                 id="email"
-                type="email"
+                type="text"
                 autoComplete="email"
                 className={inputCls}
                 value={form.email}
                 aria-invalid={!!errors.email}
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
-                placeholder="you@university.edu"
+                placeholder="you@university.edu or +8801..."
               />
             </Field>
             <Field id="password" label="Password" error={errors.password}>
@@ -209,9 +228,15 @@ function Login() {
         )}
       </AnimatePresence>
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        New here?{" "}
+        New Student or Faculty?{" "}
         <Link to="/register" className="font-bold text-foreground hover:text-primary">
           Create an account
+        </Link>
+      </p>
+      <p className="mt-2 text-center text-xs text-muted-foreground">
+        Admin or Super Admin?{" "}
+        <Link to="/admin-login" className="font-semibold text-primary hover:underline">
+          Sign in at the Admin Portal
         </Link>
       </p>
     </AuthShell>

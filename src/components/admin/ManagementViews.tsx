@@ -392,6 +392,10 @@ function EditorForm({ initial }: { initial: BookEdit }) {
 }
 export function Members({ owner = false }: { owner?: boolean }) {
   const [q, setQ] = useState("");
+  const access = useQuery({
+    queryKey: ["management-access"],
+    queryFn: () => library.managementAccess(),
+  });
   const members = useQuery({
     queryKey: ["management-members"],
     queryFn: () => library.managementMembers(),
@@ -415,14 +419,32 @@ export function Members({ owner = false }: { owner?: boolean }) {
           {members.data
             .filter((m) => `${m.name} ${m.email}`.toLowerCase().includes(q.toLowerCase()))
             .map((m) => (
-              <MemberRow key={m.id} member={m} owner={owner} />
+              <MemberRow
+                key={m.id}
+                member={m}
+                owner={owner}
+                canManageStatus={
+                  Boolean(access.data?.superAdmin) ||
+                  (Boolean(access.data?.admin) &&
+                    !m.roles.includes("admin") &&
+                    !m.roles.includes("super_admin"))
+                }
+              />
             ))}
         </div>
       )}
     </>
   );
 }
-function MemberRow({ member, owner }: { member: Member; owner: boolean }) {
+function MemberRow({
+  member,
+  owner,
+  canManageStatus,
+}: {
+  member: Member;
+  owner: boolean;
+  canManageStatus: boolean;
+}) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [role, setRole] = useState<AppRole>(member.roles[0] ?? "student");
@@ -433,15 +455,22 @@ function MemberRow({ member, owner }: { member: Member; owner: boolean }) {
       toast.success("Access updated");
       qc.invalidateQueries();
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(e.message || "Could not update role."),
   });
   const toggleStatus = useMutation({
     mutationFn: () => library.setAccountStatus(member.id, suspended ? "active" : "suspended"),
-    onSuccess: () => {
-      toast.success(suspended ? "Account unblocked" : "Account suspended");
-      qc.invalidateQueries({ queryKey: ["management-members"] });
+    onSuccess: async () => {
+      toast.success(
+        suspended
+          ? `${member.name || member.email} has been unblocked.`
+          : `${member.name || member.email} has been suspended.`,
+      );
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["management-members"] }),
+        qc.invalidateQueries({ queryKey: ["admin-audit"] }),
+      ]);
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(e.message || "Could not update account status."),
   });
   const notify = useMutation({
     mutationFn: ({ title, message }: { title: string; message: string }) =>
@@ -454,11 +483,13 @@ function MemberRow({ member, owner }: { member: Member; owner: boolean }) {
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-bold">{member.name || "Unnamed member"}</p>
-          {suspended && (
-            <span className="rounded-full bg-destructive/15 px-2.5 py-0.5 text-[11px] font-bold text-destructive">
-              Suspended
-            </span>
-          )}
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+              suspended ? "bg-destructive/15 text-destructive" : "bg-lime text-lime-foreground"
+            }`}
+          >
+            {suspended ? "Suspended" : "Active"}
+          </span>
         </div>
         <p className="break-all text-sm text-muted-foreground">{member.email}</p>
         <p className="mt-1 text-xs text-primary">{member.roles.join(", ").replaceAll("_", " ")}</p>
@@ -482,6 +513,31 @@ function MemberRow({ member, owner }: { member: Member; owner: boolean }) {
           <Bell className="size-4" />
           Notify
         </Button>
+        {canManageStatus && user?.id !== member.id && (
+          <Button
+            variant={suspended ? "soft" : "ghost"}
+            size="sm"
+            disabled={toggleStatus.isPending}
+            onClick={() => {
+              const action = suspended ? "unblock" : "suspend";
+              if (
+                window.confirm(`Are you sure you want to ${action} ${member.name || member.email}?`)
+              ) {
+                toggleStatus.mutate();
+              }
+            }}
+          >
+            {suspended ? (
+              <>
+                <CheckCircle2 className="size-4 text-primary" /> Unblock
+              </>
+            ) : (
+              <>
+                <Ban className="size-4 text-destructive" /> Suspend
+              </>
+            )}
+          </Button>
+        )}
         {owner && user?.id !== member.id && (
           <>
             <select
@@ -512,22 +568,6 @@ function MemberRow({ member, owner }: { member: Member; owner: boolean }) {
             >
               <ShieldCheck />
               Update access
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={toggleStatus.isPending}
-              onClick={() => toggleStatus.mutate()}
-            >
-              {suspended ? (
-                <>
-                  <CheckCircle2 className="size-4 text-primary" /> Unblock
-                </>
-              ) : (
-                <>
-                  <Ban className="size-4 text-destructive" /> Suspend
-                </>
-              )}
             </Button>
           </>
         )}

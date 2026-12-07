@@ -62,19 +62,26 @@ begin
 end;
 $$;
 
--- Super Admin: suspend or unblock a member account
+-- Super Admin or Admin: suspend or unblock a member account
 create or replace function public.super_admin_set_account_status(_user_id uuid, _status text)
 returns void
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  is_super boolean := public.has_role(auth.uid(), 'super_admin');
+  is_admin boolean := public.has_role(auth.uid(), 'admin');
+  target_is_privileged boolean := public.has_role(_user_id, 'super_admin') or public.has_role(_user_id, 'admin');
 begin
-  if not public.has_role(auth.uid(), 'super_admin') then
-    raise exception 'Super admin access required';
+  if not (is_super or is_admin) then
+    raise exception 'Admin or Super Admin access required';
   end if;
   if _user_id = auth.uid() then
     raise exception 'Cannot change your own account status';
+  end if;
+  if not is_super and target_is_privileged then
+    raise exception 'Only a Super Admin can suspend or unblock Admin accounts';
   end if;
   if _status not in ('active', 'suspended') then
     raise exception 'Invalid account status';
